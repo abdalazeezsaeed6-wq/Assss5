@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'index.html'
+      - 'index.html.gz'
       - 'manifest.json'
       - 'sw.js'
       - 'icon-192.png'
@@ -22,9 +23,29 @@ jobs:
   build:
     name: Build installable Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Restore uploaded app source
+        run: |
+          python3 - <<'PY'
+          import gzip
+          from pathlib import Path
+          src = Path('index.html.gz')
+          if src.exists():
+              Path('index.html').write_bytes(gzip.decompress(src.read_bytes()))
+              src.unlink()
+              print('Updated index.html restored from uploaded source.')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html index.html.gz
+          if ! git diff --cached --quiet; then
+            git commit -m "Update حسابات المهندس الكهربائي app source"
+            git push origin HEAD:main
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -49,12 +70,27 @@ jobs:
       - name: Sync web files into Android
         run: npm run sync:android
 
-      - name: Apply the app icon
-        shell: bash
+      - name: Set app version and launcher icon
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          find android/app/src/main/res -type f \( -name 'ic_launcher.png' -o -name 'ic_launcher_round.png' -o -name 'ic_launcher_foreground.png' \) -exec cp icon-512.png {} \; || true
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          p = Path('android/app/build.gradle')
+          s = p.read_text()
+          n = int(os.environ.get('BUILD_NUMBER', '1'))
+          s, count = re.subn(r'(?m)^(\s*versionCode\s+)\d+', lambda m: m.group(1) + str(n), s, count=1)
+          if count != 1:
+              raise SystemExit('Could not set Android versionCode')
+          s = re.sub(r'(?m)^(\s*versionName\s+).+$', lambda m: m.group(1) + '"1.1.' + str(n) + '"', s, count=1)
+          p.write_text(s)
+          PY
+          find android/app/src/main/res -type f \
+            \( -name 'ic_launcher.png' -o -name 'ic_launcher_round.png' -o -name 'ic_launcher_foreground.png' \) \
+            -exec cp icon-512.png {} \; || true
 
-      - name: Build debug APK
+      - name: Build Android APK
         run: |
           cd android
           ./gradlew --no-daemon assembleDebug
@@ -62,14 +98,14 @@ jobs:
       - name: Prepare APK file
         run: |
           mkdir -p release
-          cp android/app/build/outputs/apk/debug/app-debug.apk release/Hisabat-Alkahraba-Android.apk
-          test -s release/Hisabat-Alkahraba-Android.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/Hisabat-Almohandes-Android.apk
+          test -s release/Hisabat-Almohandes-Android.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Hisabat-Alkahraba-Android-APK
-          path: release/Hisabat-Alkahraba-Android.apk
+          name: Hisabat-Almohandes-Android-APK
+          path: release/Hisabat-Almohandes-Android.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -78,8 +114,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="android-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "release/Hisabat-Alkahraba-Android.apk" \
+          TARGET_SHA="$(git rev-parse HEAD)"
+          gh release create "$TAG" "release/Hisabat-Almohandes-Android.apk" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "حسابات الكهرباء والطاقة الشمسية - APK ${GITHUB_RUN_NUMBER}" \
-            --notes "ملف APK قابل للتثبيت على Android. هذه نسخة تجريبية موقعة بمفتاح debug. البيانات محفوظة محلياً على الهاتف، ويُنصح بأخذ نسخة احتياطية قبل استبدال التطبيق."
+            --target "$TARGET_SHA" \
+            --title "حسابات المهندس الكهربائي - APK ${GITHUB_RUN_NUMBER}" \
+            --notes "APK تجريبي لأجهزة Android 7.0 فأحدث. البيانات محلية على الهاتف. هذا البناء موقّع بمفتاح debug، وخذ نسخة احتياطية قبل إزالة أو استبدال التطبيق."

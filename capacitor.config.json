@@ -1,6 +1,6 @@
 {
   "appId": "com.abdalazeezsaeed6.kahraba",
-  "appName": "حسابات الكهرباء",
+  "appName": "حسابات المهندس الكهربائي",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
