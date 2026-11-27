@@ -75,11 +75,11 @@ jobs:
 
       - name: Publish APK release
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="android-build-\${GITHUB_RUN_NUMBER}"
+          TAG="android-build-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" "release/Hisabat-Alkahraba-Android.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "حسابات الكهرباء والطاقة الشمسية - APK \${GITHUB_RUN_NUMBER}" \
+            --title "حسابات الكهرباء والطاقة الشمسية - APK ${GITHUB_RUN_NUMBER}" \
             --notes "ملف APK قابل للتثبيت على Android. هذه نسخة تجريبية موقعة بمفتاح debug. البيانات محفوظة محلياً على الهاتف، ويُنصح بأخذ نسخة احتياطية قبل استبدال التطبيق."
